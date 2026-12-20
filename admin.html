@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>採点者・運営画面</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif; background: #0b1120; color: #f1f5f9; padding: 18px 22px 60px; }
+  .header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+  h1 { margin: 0; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+  .badge { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: #1e293b; border: 1px solid #334155; color: #93c5fd; }
+
+  .panel { background: #151e32; border: 1px solid #26334d; border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+  .panel-title { font-size: 13px; font-weight: 800; color: #94a3b8; margin-bottom: 10px; letter-spacing: 0.05em; }
+  .controls-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+  .btn { padding: 9px 14px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; font-size: 13px; font-weight: 700; cursor: pointer; transition: 0.14s; }
+  .btn:hover { background: #334155; }
+  .btn-green { background: #15803d; border-color: #22c55e; }
+  .btn-green:hover { background: #166534; }
+  .btn-red { background: #b91c1c; border-color: #ef4444; }
+  .btn-red:hover { background: #991b1b; }
+  .btn-blue { background: #2563eb; border-color: #3b82f6; }
+  .btn-blue:hover { background: #1d4ed8; }
+  .btn-gold { background: linear-gradient(135deg, #d97706, #eab308); border-color: #fde047; color: #111; font-weight: 900; }
+  .btn-gold:hover { filter: brightness(1.08); }
+  .btn-purple { background: #7e22ce; border-color: #a855f7; color: #fff; }
+  .btn-purple:hover { background: #6b21a8; }
+  .btn-sm { padding: 6px 10px; font-size: 12px; }
+
+  .seg { display: inline-flex; background: #0b1120; border: 1px solid #334155; border-radius: 9px; padding: 3px; gap: 3px; }
+  .seg button { border: none; background: transparent; color: #94a3b8; padding: 7px 12px; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .seg button.active { background: #2563eb; color: #fff; }
+
+  .pts-group { display: inline-flex; align-items: center; gap: 10px; background: #0b1120; border: 1px solid #334155; border-radius: 9px; padding: 5px 12px; }
+  .pts-group label { font-size: 12.5px; font-weight: 700; color: #cbd5e1; display: flex; align-items: center; gap: 5px; }
+  input[type="number"] { padding: 5px 6px; border-radius: 6px; border: 1px solid #475569; background: #151e32; color: #fff; font-size: 14px; width: 56px; text-align: center; font-weight: 800; }
+
+  .players-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; }
+  .p-card { background: #151e32; border: 2px solid #26334d; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .p-card.answered { border-color: #38bdf8; }
+  .p-card.double { border-color: #facc15; background: #2b2208; box-shadow: 0 0 18px rgba(250, 204, 21, 0.25); }
+  .p-card.correct { border-color: #22c55e; background: #0c2618; }
+  .p-card.wrong { border-color: #ef4444; background: #291215; }
+
+  .p-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .p-name { font-size: 18px; font-weight: 800; }
+  .p-score-area { display: flex; align-items: center; gap: 6px; }
+  .p-score { font-size: 22px; font-weight: 900; color: #fbbf24; min-width: 58px; text-align: right; }
+
+  .p-answer { background: #0b1120; border: 1px solid #26334d; border-radius: 10px; padding: 12px; min-height: 62px; font-size: 20px; font-weight: 800; word-break: break-word; display: flex; align-items: center; }
+  .p-answer.empty { color: #475569; font-weight: 600; font-size: 14px; }
+
+  .p-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .p-actions .btn { flex: 1; white-space: nowrap; }
+
+  .empty-state { text-align: center; padding: 48px 20px; color: #64748b; background: #151e32; border: 1px dashed #334155; border-radius: 14px; }
+  .toast { position: fixed; bottom: 20px; right: 20px; background: #16a34a; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 13px; display: none; z-index: 100; }
+
+  .auth-gate { position: fixed; inset: 0; background: #0b1120; display: flex; align-items: center; justify-content: center; z-index: 200; padding: 20px; }
+  .auth-box { width: 100%; max-width: 400px; background: #151e32; border: 1px solid #334155; border-radius: 16px; padding: 26px; box-shadow: 0 20px 50px rgba(0,0,0,0.6); }
+  .auth-box h2 { margin: 0 0 8px; font-size: 20px; }
+  .auth-box p { margin: 0 0 16px; font-size: 13px; color: #94a3b8; }
+  .auth-box input { width: 100%; padding: 11px 12px; border-radius: 8px; border: 2px solid #334155; background: #0b1120; color: #fff; font-size: 16px; margin-bottom: 12px; }
+  .auth-err { color: #fca5a5; font-size: 12.5px; margin-bottom: 10px; display: none; }
+</style>
+</head>
+<body>
+  <div class="auth-gate" id="authGate">
+    <div class="auth-box">
+      <h2>🔐 運営画面ロック</h2>
+      <p>採点者・運営用のパスワードを入力してください（<code>config.js</code> の <code>ADMIN_PASSWORD</code>）。</p>
+      <div class="auth-err" id="authErr">パスワードが違います。</div>
+      <input type="password" id="authPassInput" placeholder="運営パスワード">
+      <button class="btn btn-blue" id="btnAuthUnlock" style="width:100%; padding:11px;">ロックを解除</button>
+    </div>
+  </div>
+
+  <div id="adminMain" style="display:none;">
+  <div class="header">
+    <h1>🎛️ 採点者・運営画面 <span class="badge" id="roomBadge">ROOM: main</span></h1>
+    <div class="controls-row">
+      <button class="btn btn-sm" id="btnAddDummy">🧪 テスト参加者追加</button>
+      <button class="btn btn-sm" id="btnCopyPlayer">🔗 参加者URL</button>
+      <button class="btn btn-sm" id="btnCopyViewer">👀 視聴者用URL</button>
+      <button class="btn btn-sm" id="btnCopyObs">📺 OBS用URL</button>
+      <a class="btn btn-sm" id="linkObsPreview" target="_blank" style="text-decoration:none;">▶ OBSプレビュー</a>
+    </div>
+  </div>
+
+  <!-- Settings & Flow Control -->
+  <div class="panel">
+    <div class="panel-title">配信設定・進行コントロール</div>
+    <div class="controls-row" style="margin-bottom: 10px;">
+      <div>
+        <span style="font-size:12px; color:#94a3b8; margin-right:6px;">OBS表示モード:</span>
+        <div class="seg">
+          <button id="modeInstant">⚡ 打ち込み次第すぐ表示</button>
+          <button id="modeReveal">🃏 一斉オープン（伏せ）</button>
+        </div>
+      </div>
+
+      <div class="pts-group">
+        <label style="color:#fde047;">◎ 二重丸: <input type="number" id="inputDoublePts" value="2" min="-100" max="1000"> pt</label>
+        <label style="color:#86efac;">⭕ 丸: <input type="number" id="inputSinglePts" value="1" min="-100" max="1000"> pt</label>
+      </div>
+
+      <div class="pts-group">
+        <label style="color:#93c5fd;">🔑 参加パスコード: <input type="text" id="inputPlayerKey" value="play2027" maxlength="24" style="width:104px; padding:5px 8px; border-radius:6px; border:1px solid #475569; background:#151e32; color:#fff; font-size:13px; font-weight:700;"></label>
+        <button class="btn btn-sm" id="btnToggleAllowJoin">🚪 新規参加OK</button>
+      </div>
+    </div>
+
+    <div class="controls-row">
+      <button class="btn" id="btnToggleAccept">🟢 回答受付中</button>
+      <button class="btn btn-gold" id="btnToggleReveal" style="display:none;">🃏 一斉オープン！</button>
+      <button class="btn btn-blue" id="btnClearAnswers">🧹 回答クリア（次の問題へ）</button>
+      <button class="btn btn-sm" id="btnToggleViewerFeed">👀 視聴者枠ON</button>
+      <button class="btn btn-sm" id="btnToggleViewerQr">📱 QR表示ON</button>
+      <button class="btn btn-sm" id="btnClearViewerFeed">🧹 視聴者枠のみ消去</button>
+      <button class="btn btn-purple" id="btnToggleRanking">🏆 最終ランキングを表示</button>
+      <button class="btn btn-sm" id="btnResetScores" style="margin-left:auto; color:#fca5a5;">得点全リセット</button>
+    </div>
+  </div>
+
+  <!-- Players List -->
+  <div id="playersContainer" class="players-grid"></div>
+  </div> <!-- /#adminMain -->
+
+  <div class="toast" id="toast"></div>
+
+<script src="config.js"></script>
+<script type="module">
+  import { createSyncClient, getRoomId, sortPlayers } from "./sync.js";
+
+  const roomId = getRoomId();
+
+  // ================= ADMIN AUTH GATE =================
+  const AUTH_SESSION_KEY = `quiz_admin_authed_${roomId}`;
+  const expectedAdminPw = String(window.ADMIN_PASSWORD || "").trim();
+  const params = new URLSearchParams(window.location.search);
+  const urlAdminPw = (params.get("admin") || "").trim();
+
+  function unlockAdmin() {
+    sessionStorage.setItem(AUTH_SESSION_KEY, "1");
+    document.getElementById("authGate").style.display = "none";
+    document.getElementById("adminMain").style.display = "block";
+  }
+
+  if (!expectedAdminPw || sessionStorage.getItem(AUTH_SESSION_KEY) === "1" || (urlAdminPw && urlAdminPw === expectedAdminPw)) {
+    unlockAdmin();
+  } else {
+    const authInput = document.getElementById("authPassInput");
+    const authErr = document.getElementById("authErr");
+    const tryUnlock = () => {
+      if (authInput.value.trim() === expectedAdminPw) {
+        unlockAdmin();
+      } else {
+        authErr.style.display = "block";
+      }
+    };
+    document.getElementById("btnAuthUnlock").addEventListener("click", tryUnlock);
+    authInput.addEventListener("keydown", (e) => { if (e.key === "Enter") tryUnlock(); });
+    authInput.focus();
+  }
+
+  const client = createSyncClient(roomId);
+  document.getElementById("roomBadge").textContent = `ROOM: ${roomId}${client.mode === "demo" ? " (お試し)" : ""}`;
+
+  const viewerUrl = new URL(`viewer.html?room=${encodeURIComponent(roomId)}`, window.location.href).href;
+  const obsUrl = new URL(`obs.html?room=${encodeURIComponent(roomId)}&layout=bottom`, window.location.href).href;
+  document.getElementById("linkObsPreview").href = obsUrl;
+
+  let currentSettings = {
+    displayMode: "instant",
+    accepting: true,
+    revealed: false,
+    doublePoints: 2,
+    singlePoints: 1,
+    showRanking: false,
+    playerKey: "play2027",
+    allowJoin: true,
+  };
+
+  function getPlayerInviteUrl() {
+    const k = String(currentSettings.playerKey || "").trim();
+    const keyPart = k ? `&key=${encodeURIComponent(k)}` : "";
+    return new URL(`player.html?room=${encodeURIComponent(roomId)}${keyPart}`, window.location.href).href;
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.style.display = "block";
+    clearTimeout(window._tt);
+    window._tt = setTimeout(() => { t.style.display = "none"; }, 2200);
+  }
+
+  async function copyText(text, label) {
+    try { await navigator.clipboard.writeText(text); showToast(`${label}をコピーしました！`); }
+    catch { prompt(`${label}:`, text); }
+  }
+
+  document.getElementById("btnAddDummy").addEventListener("click", async () => {
+    const id = "demo_" + Math.random().toString(36).slice(2, 7);
+    const sampleNames = ["たろう", "はなこ", "けんじ", "みさき", "ゆうた", "さくら"];
+    const name = sampleNames[Math.floor(Math.random() * sampleNames.length)] + "_" + id.slice(-2);
+    await client.upsertPlayer(id, { name, answer: "テスト解答", answeredAt: Date.now() });
+    showToast(`テスト参加者「${name}」を追加しました`);
+  });
+
+  document.getElementById("btnCopyPlayer").addEventListener("click", () => copyText(getPlayerInviteUrl(), "参加者用招待URL（パスコード付）"));
+  document.getElementById("btnCopyViewer").addEventListener("click", () => copyText(viewerUrl, "視聴者専用URL"));
+  document.getElementById("btnCopyObs").addEventListener("click", () => copyText(obsUrl, "OBS用URL"));
+
+  document.getElementById("inputPlayerKey").addEventListener("change", (e) => {
+    client.updateSettings({ playerKey: e.target.value.trim() });
+    showToast("参加パスコードを更新しました");
+  });
+  document.getElementById("btnToggleAllowJoin").addEventListener("click", () => {
+    client.updateSettings({ allowJoin: currentSettings.allowJoin === false });
+  });
+
+  document.getElementById("modeInstant").addEventListener("click", () => {
+    client.updateSettings({ displayMode: "instant", revealed: true });
+  });
+  document.getElementById("modeReveal").addEventListener("click", () => {
+    client.updateSettings({ displayMode: "reveal", revealed: false });
+  });
+
+  document.getElementById("btnToggleAccept").addEventListener("click", () => {
+    client.updateSettings({ accepting: !currentSettings.accepting });
+  });
+
+  document.getElementById("btnToggleReveal").addEventListener("click", () => {
+    client.updateSettings({ revealed: !currentSettings.revealed });
+  });
+
+  document.getElementById("btnToggleRanking").addEventListener("click", () => {
+    client.updateSettings({ showRanking: !currentSettings.showRanking });
+  });
+  document.getElementById("btnToggleViewerFeed").addEventListener("click", () => {
+    client.updateSettings({ showViewerFeed: currentSettings.showViewerFeed === false });
+  });
+  document.getElementById("btnToggleViewerQr").addEventListener("click", () => {
+    client.updateSettings({ showViewerQr: currentSettings.showViewerQr === false });
+  });
+  document.getElementById("btnClearViewerFeed").addEventListener("click", async () => {
+    await client.clearViewerFeed();
+    showToast("視聴者枠の回答をクリアしました");
+  });
+
+  document.getElementById("inputDoublePts").addEventListener("change", (e) => {
+    client.updateSettings({ doublePoints: Number(e.target.value) || 0 });
+  });
+  document.getElementById("inputSinglePts").addEventListener("change", (e) => {
+    client.updateSettings({ singlePoints: Number(e.target.value) || 0 });
+  });
+
+  document.getElementById("btnClearAnswers").addEventListener("click", async () => {
+    await client.clearAllAnswers();
+    await client.updateSettings({ accepting: true, showRanking: false });
+    showToast("全員の回答をクリアしました（次の問題へ）");
+  });
+
+  document.getElementById("btnResetScores").addEventListener("click", async () => {
+    if (!confirm("全員の得点を 0 にリセットしますか？")) return;
+    await client.resetAllScores();
+    showToast("全員の得点をリセットしました");
+  });
+
+  function renderPlayers(players) {
+    const container = document.getElementById("playersContainer");
+    if (!players.length) {
+      container.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">参加者がまだいません。<br>右上の「🔗 参加者URL」からURLを共有して入室してもらってください！</div>`;
+      return;
+    }
+    const dPts = currentSettings.doublePoints ?? 2;
+    const sPts = currentSettings.singlePoints ?? 1;
+
+    container.innerHTML = "";
+    for (const p of players) {
+      const card = document.createElement("div");
+      const cls = p.judge ? p.judge : (p.answer ? "answered" : "");
+      card.className = `p-card ${cls}`;
+
+      card.innerHTML = `
+        <div class="p-top">
+          <div class="p-name"></div>
+          <div class="p-score-area">
+            <button class="btn btn-sm" data-act="delta" data-val="-1">-1</button>
+            <div class="p-score">${p.score || 0}<span style="font-size:12px; margin-left:2px;">pt</span></div>
+            <button class="btn btn-sm" data-act="delta" data-val="1">+1</button>
+          </div>
+        </div>
+        <div class="p-answer ${p.answer ? "" : "empty"}"></div>
+        <div class="p-actions">
+          <button class="btn btn-gold" data-act="double">◎ (+${dPts})</button>
+          <button class="btn btn-green" data-act="correct">⭕ (+${sPts})</button>
+          <button class="btn btn-red" data-act="wrong">❌</button>
+          <button class="btn btn-sm" data-act="clearJudge" style="flex:0;">戻す</button>
+          <button class="btn btn-sm" data-act="remove" style="flex:0; color:#94a3b8;" title="参加者を退出させる">🗑️</button>
+        </div>
+      `;
+      card.querySelector(".p-name").textContent = p.name || "参加者";
+      card.querySelector(".p-answer").textContent = p.answer || "（考え中...）";
+
+      card.addEventListener("click", async (e) => {
+        const b = e.target.closest("button[data-act]");
+        if (!b) return;
+        const act = b.dataset.act;
+        if (act === "double") {
+          await client.addScore(p.id, dPts, "double");
+        } else if (act === "correct") {
+          await client.addScore(p.id, sPts, "correct");
+        } else if (act === "wrong") {
+          await client.upsertPlayer(p.id, { judge: "wrong", lastDelta: 0 });
+        } else if (act === "clearJudge") {
+          await client.upsertPlayer(p.id, { judge: "", lastDelta: 0 });
+        } else if (act === "delta") {
+          await client.addScore(p.id, Number(b.dataset.val), null);
+        } else if (act === "remove") {
+          if (confirm(`${p.name} さんを一覧から削除しますか？`)) {
+            await client.removePlayer(p.id);
+          }
+        }
+      });
+
+      container.appendChild(card);
+    }
+  }
+
+  client.subscribe((data) => {
+    currentSettings = data.settings || currentSettings;
+    const isInstant = currentSettings.displayMode !== "reveal";
+    document.getElementById("modeInstant").classList.toggle("active", isInstant);
+    document.getElementById("modeReveal").classList.toggle("active", !isInstant);
+
+    const accBtn = document.getElementById("btnToggleAccept");
+    if (currentSettings.accepting) {
+      accBtn.textContent = "🟢 回答受付中（クリックで締切）";
+      accBtn.className = "btn btn-green";
+    } else {
+      accBtn.textContent = "🔒 受付締切中（クリックで再開）";
+      accBtn.className = "btn btn-red";
+    }
+
+    const revBtn = document.getElementById("btnToggleReveal");
+    revBtn.style.display = isInstant ? "none" : "inline-block";
+    revBtn.textContent = currentSettings.revealed ? "🙈 回答を伏せる" : "🃏 全員一斉オープン！";
+
+    const rankBtn = document.getElementById("btnToggleRanking");
+    if (currentSettings.showRanking) {
+      rankBtn.textContent = "🔙 ランキングを閉じる";
+      rankBtn.className = "btn btn-gold";
+    } else {
+      rankBtn.textContent = "🏆 最終ランキングを表示";
+      rankBtn.className = "btn btn-purple";
+    }
+
+    const vfBtn = document.getElementById("btnToggleViewerFeed");
+    const vfOn = currentSettings.showViewerFeed !== false;
+    vfBtn.textContent = vfOn ? "👀 視聴者枠ON" : "👀 視聴者枠OFF";
+    vfBtn.style.borderColor = vfOn ? "#a855f7" : "#475569";
+
+    const qrBtn = document.getElementById("btnToggleViewerQr");
+    const qrOn = currentSettings.showViewerQr !== false;
+    qrBtn.textContent = qrOn ? "📱 QR表示ON" : "📱 QR表示OFF";
+    qrBtn.style.borderColor = qrOn ? "#38bdf8" : "#475569";
+
+    const dInput = document.getElementById("inputDoublePts");
+    if (document.activeElement !== dInput) dInput.value = currentSettings.doublePoints ?? 2;
+    const sInput = document.getElementById("inputSinglePts");
+    if (document.activeElement !== sInput) sInput.value = currentSettings.singlePoints ?? 1;
+    const kInput = document.getElementById("inputPlayerKey");
+    if (document.activeElement !== kInput) kInput.value = currentSettings.playerKey ?? "play2027";
+
+    const joinBtn = document.getElementById("btnToggleAllowJoin");
+    const allow = currentSettings.allowJoin !== false;
+    joinBtn.textContent = allow ? "🚪 新規参加OK" : "🔒 新規参加ロック中";
+    joinBtn.className = allow ? "btn btn-sm btn-green" : "btn btn-sm btn-red";
+
+    renderPlayers(sortPlayers(data.players));
+  });
+</script>
+</body>
+</html>

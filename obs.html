@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OBSオーバーレイ（透過）</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: transparent !important;
+    overflow: hidden;
+    font-family: "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif;
+    color: #fff;
+  }
+
+  /* Bottom bar layout (default: sits cleanly at bottom of 1920x1080 stream) */
+  .stage {
+    width: 100%;
+    height: 100%;
+    padding: 20px 28px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 18px;
+  }
+  .stage.layout-grid {
+    align-items: center;
+  }
+  .stage.layout-viewer {
+    justify-content: flex-end;
+    align-items: flex-end;
+  }
+  .stage.layout-viewer .cards {
+    display: none;
+  }
+
+  .cards {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 16px;
+  }
+  .stage.layout-grid .cards {
+    max-width: 1560px;
+    display: grid;
+    grid-template-columns: repeat(var(--grid-cols, 3), minmax(0, 1fr));
+    gap: 24px;
+    align-items: center;
+  }
+
+  /* TV Quiz Flipboard style: 1~5 players keep fixed 4:3 size; 6+ narrow horizontally */
+  .card {
+    position: relative;
+    width: 248px;
+    height: 186px; /* exact 4:3 */
+    flex: 0 0 248px;
+    background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+    color: #0f172a;
+    border: 5px solid #1e293b;
+    border-radius: 14px;
+    padding: 0;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.58), inset 0 0 0 2px rgba(255, 255, 255, 0.9);
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+  }
+  .cards.compact .card {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    max-width: 248px;
+    height: 186px;
+  }
+  .stage.layout-grid .card {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    flex: none;
+    max-width: none;
+  }
+
+  /* Flipboard top binding bar */
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 7px 11px;
+    background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+    color: #fff;
+    border-radius: 8px 8px 0 0;
+    border-bottom: 3px solid #334155;
+  }
+  .name {
+    font-size: 16px;
+    font-weight: 900;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  }
+  .score {
+    flex-shrink: 0;
+    background: rgba(251, 191, 36, 0.16);
+    border: 1.5px solid #fbbf24;
+    border-radius: 999px;
+    padding: 1px 9px;
+    font-size: 15px;
+    font-weight: 900;
+    color: #fde047;
+  }
+  .score span {
+    font-size: 11px;
+    margin-left: 1px;
+    color: #fcd34d;
+  }
+
+  .card.has-answer {
+    border-color: #2563eb;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6), 0 0 18px rgba(59, 130, 246, 0.35);
+  }
+  .card.is-hidden-flip {
+    background: repeating-linear-gradient(
+      -45deg,
+      #1e3a8a,
+      #1e3a8a 12px,
+      #1d4ed8 12px,
+      #1d4ed8 24px
+    );
+    border-color: #93c5fd;
+  }
+  .card.double {
+    border-color: #eab308;
+    background: linear-gradient(180deg, #fefce8 0%, #fef08a 100%);
+    box-shadow: 0 16px 38px rgba(0, 0, 0, 0.7), 0 0 32px rgba(250, 204, 21, 0.75);
+    transform: translateY(-10px);
+  }
+  .card.double .card-head {
+    background: linear-gradient(180deg, #a16207 0%, #713f12 100%);
+    border-bottom-color: #facc15;
+  }
+  .card.correct {
+    border-color: #16a34a;
+    background: linear-gradient(180deg, #f0fdf4 0%, #dcfce7 100%);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65), 0 0 26px rgba(74, 222, 128, 0.55);
+    transform: translateY(-7px);
+  }
+  .card.correct .card-head {
+    background: linear-gradient(180deg, #15803d 0%, #14532d 100%);
+    border-bottom-color: #4ade80;
+  }
+  .card.wrong {
+    border-color: #dc2626;
+    background: linear-gradient(180deg, #fef2f2 0%, #fee2e2 100%);
+  }
+  .card.wrong .card-head {
+    background: linear-gradient(180deg, #991b1b 0%, #7f1d1d 100%);
+    border-bottom-color: #f87171;
+  }
+
+  .answer-body {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 10px 12px;
+    overflow: hidden;
+  }
+  .answer-text {
+    font-size: 24px;
+    font-weight: 900;
+    color: #0f172a;
+    line-height: 1.22;
+    word-break: break-word;
+    animation: popIn 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .cards.compact .answer-text {
+    font-size: clamp(16px, 1.5vw, 22px);
+  }
+  .stage.layout-grid .answer-text {
+    font-size: clamp(24px, 2.5vw, 36px);
+  }
+
+  .answer-waiting {
+    font-size: 14px;
+    font-weight: 700;
+    color: #94a3b8;
+  }
+  .answer-hidden {
+    padding: 7px 14px;
+    border-radius: 10px;
+    background: rgba(15, 23, 42, 0.88);
+    border: 2px solid #bfdbfe;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    animation: popIn 0.2s ease;
+  }
+
+  /* ================= VIEWER COLUMN (QR + 5-SLOT FEED) ================= */
+  .viewer-col {
+    width: 340px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+  }
+  .viewer-col.hidden {
+    display: none;
+  }
+  .stage.layout-grid .viewer-col {
+    position: fixed;
+    right: 28px;
+    bottom: 20px;
+    z-index: 15;
+  }
+
+  .qr-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.94));
+    border: 2px solid rgba(56, 189, 248, 0.65);
+    border-radius: 14px;
+    padding: 8px 12px 8px 10px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6), 0 0 16px rgba(56, 189, 248, 0.25);
+    animation: popIn 0.25s ease;
+  }
+  .qr-card.hidden {
+    display: none;
+  }
+  .qr-card img {
+    width: 92px;
+    height: 92px;
+    border-radius: 8px;
+    background: #fff;
+    padding: 4px;
+    display: block;
+    flex-shrink: 0;
+  }
+  .qr-text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .qr-title {
+    font-size: 15px;
+    font-weight: 900;
+    color: #7dd3fc;
+  }
+  .qr-sub {
+    font-size: 12px;
+    color: #cbd5e1;
+    line-height: 1.35;
+  }
+
+  .viewer-feed-box {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.88) 0%, rgba(10, 15, 28, 0.94) 100%);
+    border: 2px solid rgba(168, 85, 247, 0.55);
+    border-radius: 16px;
+    padding: 12px 14px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6), 0 0 18px rgba(168, 85, 247, 0.22);
+  }
+  .viewer-feed-box.hidden {
+    display: none;
+  }
+  .vf-header {
+    font-size: 13px;
+    font-weight: 900;
+    color: #d8b4fe;
+    letter-spacing: 0.08em;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  }
+  .vf-list {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 7px;
+    min-height: 215px;
+    overflow: hidden;
+  }
+  .vf-item {
+    background: rgba(30, 41, 59, 0.92);
+    border-left: 4px solid #a855f7;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 18px;
+    font-weight: 800;
+    color: #f8fafc;
+    line-height: 1.25;
+    word-break: break-word;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  }
+  .vf-item.is-new {
+    animation: viewerPushIn 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .vf-empty {
+    margin: auto 0;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: rgba(148, 163, 184, 0.55);
+  }
+  @keyframes viewerPushIn {
+    from { opacity: 0; transform: translateY(24px) scale(0.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .judge-stamp {
+    position: absolute;
+    top: -18px;
+    right: -10px;
+    font-size: 40px;
+    font-weight: 900;
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.8));
+    animation: stampPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+  }
+  .judge-stamp.double-mark {
+    color: #fde047;
+    font-size: 46px;
+    text-shadow: 0 0 18px rgba(250, 204, 21, 0.85), 0 4px 10px rgba(0, 0, 0, 0.9);
+  }
+
+  /* ================= FINAL RANKING OVERLAY ================= */
+  .ranking-overlay {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 36px;
+    z-index: 30;
+  }
+  .ranking-overlay.show {
+    display: flex;
+  }
+  .ranking-board {
+    width: min(920px, 92vw);
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.96) 0%, rgba(9, 13, 24, 0.97) 100%);
+    border: 3px solid #fbbf24;
+    border-radius: 24px;
+    padding: 28px 36px 34px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.85), 0 0 40px rgba(251, 191, 36, 0.32);
+    animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .ranking-header {
+    text-align: center;
+    margin-bottom: 22px;
+  }
+  .ranking-sub {
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.2em;
+    color: #fbbf24;
+    margin-bottom: 4px;
+  }
+  .ranking-title {
+    font-size: 38px;
+    font-weight: 900;
+    margin: 0;
+    background: linear-gradient(180deg, #ffffff 0%, #fde047 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .ranking-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .rank-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 22px;
+    border-radius: 14px;
+    background: rgba(30, 41, 59, 0.85);
+    border: 2px solid rgba(148, 163, 184, 0.3);
+    animation: slideUp 0.35s ease backwards;
+  }
+  .rank-row.rank-1 {
+    background: linear-gradient(90deg, rgba(133, 77, 14, 0.92), rgba(161, 98, 7, 0.72));
+    border-color: #fde047;
+    box-shadow: 0 0 24px rgba(250, 204, 21, 0.35);
+    transform: scale(1.02);
+  }
+  .rank-row.rank-2 {
+    background: linear-gradient(90deg, rgba(71, 85, 105, 0.9), rgba(51, 65, 85, 0.8));
+    border-color: #cbd5e1;
+  }
+  .rank-row.rank-3 {
+    background: linear-gradient(90deg, rgba(124, 45, 18, 0.88), rgba(67, 20, 7, 0.8));
+    border-color: #fdba74;
+  }
+  .rank-pos {
+    font-size: 28px;
+    font-weight: 900;
+    min-width: 74px;
+    text-align: center;
+  }
+  .rank-name {
+    flex: 1;
+    font-size: 28px;
+    font-weight: 900;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rank-score {
+    font-size: 32px;
+    font-weight: 900;
+    color: #fde047;
+  }
+  .rank-score span {
+    font-size: 16px;
+    margin-left: 3px;
+    color: #fcd34d;
+  }
+
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.88); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  @keyframes stampPop {
+    from { opacity: 0; transform: scale(1.7) rotate(-12deg); }
+    to { opacity: 1; transform: scale(1) rotate(0deg); }
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+  <div class="stage" id="stage">
+    <div class="cards" id="cards"></div>
+    <div class="viewer-col" id="viewerCol">
+      <div class="qr-card" id="qrCard">
+        <img id="qrImg" src="" alt="視聴者参加QRコード">
+        <div class="qr-text">
+          <div class="qr-title">📱 スマホで参加！</div>
+          <div class="qr-sub">QRを読み込んで<br>匿名で解答＆自己採点</div>
+        </div>
+      </div>
+      <div class="viewer-feed-box" id="viewerFeedBox">
+        <div class="vf-header">
+          <span>👀 視聴者の解答</span>
+          <span style="font-size:11px; opacity:0.75;">最新5件</span>
+        </div>
+        <div class="vf-list" id="viewerFeedList">
+          <div class="vf-empty">回答を募集中...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ranking-overlay" id="rankingOverlay">
+    <div class="ranking-board">
+      <div class="ranking-header">
+        <div class="ranking-sub">FINAL RESULTS</div>
+        <h1 class="ranking-title">🏆 最終ランキング</h1>
+      </div>
+      <div class="ranking-list" id="rankingList"></div>
+    </div>
+  </div>
+
+<script src="config.js"></script>
+<script type="module">
+  import { createSyncClient, getRoomId, sortPlayers, sortViewerFeed } from "./sync.js";
+
+  const params = new URLSearchParams(window.location.search);
+  const layout = params.get("layout") || "bottom";
+  const stage = document.getElementById("stage");
+  if (layout === "grid") stage.classList.add("layout-grid");
+  if (layout === "viewer") stage.classList.add("layout-viewer");
+
+  const roomId = getRoomId();
+  const client = createSyncClient(roomId);
+  const cardsEl = document.getElementById("cards");
+  const rankingOverlay = document.getElementById("rankingOverlay");
+  const rankingList = document.getElementById("rankingList");
+  const viewerCol = document.getElementById("viewerCol");
+  const qrCard = document.getElementById("qrCard");
+  const viewerFeedBox = document.getElementById("viewerFeedBox");
+  const viewerFeedList = document.getElementById("viewerFeedList");
+  let seenViewerIds = new Set();
+
+  // Build QR code image pointing to viewer.html?room=<roomId> on current host
+  const viewerJoinUrl = new URL(`viewer.html?room=${encodeURIComponent(roomId)}`, window.location.href).href;
+  document.getElementById("qrImg").src =
+    `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=6&data=${encodeURIComponent(viewerJoinUrl)}`;
+
+  function renderRanking(players) {
+    const sorted = [...players].sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
+    rankingList.innerHTML = "";
+    let prevScore = null;
+    let currentRank = 0;
+
+    sorted.forEach((p, idx) => {
+      const sc = Number(p.score) || 0;
+      if (sc !== prevScore) {
+        currentRank = idx + 1;
+        prevScore = sc;
+      }
+      const medal = currentRank === 1 ? "👑 1位" : (currentRank === 2 ? "🥈 2位" : (currentRank === 3 ? "🥉 3位" : `${currentRank}位`));
+      const row = document.createElement("div");
+      row.className = `rank-row${currentRank <= 3 ? ` rank-${currentRank}` : ""}`;
+      row.style.animationDelay = `${idx * 0.08}s`;
+      row.innerHTML = `
+        <div class="rank-pos">${medal}</div>
+        <div class="rank-name"></div>
+        <div class="rank-score">${sc}<span>pt</span></div>
+      `;
+      row.querySelector(".rank-name").textContent = p.name || "参加者";
+      rankingList.appendChild(row);
+    });
+  }
+
+  function fitFlipText(bodyEl, textEl, text, isGrid, isCompact) {
+    const len = Array.from(text.trim()).length;
+    let baseSize;
+    if (len <= 3) baseSize = 54;
+    else if (len <= 6) baseSize = 40;
+    else if (len <= 10) baseSize = 30;
+    else if (len <= 16) baseSize = 24;
+    else if (len <= 24) baseSize = 20;
+    else baseSize = 17;
+
+    if (isGrid) baseSize = Math.round(baseSize * 1.35);
+    else if (isCompact) baseSize = Math.round(baseSize * 0.82);
+
+    textEl.style.fontSize = baseSize + "px";
+    // Shrink gently if text overflows the flipboard body
+    let cur = baseSize;
+    const maxH = bodyEl.clientHeight - 6;
+    const maxW = bodyEl.clientWidth - 6;
+    if (maxH > 0 && maxW > 0) {
+      while (cur > 13 && (textEl.scrollHeight > maxH || textEl.scrollWidth > maxW)) {
+        cur -= 2;
+        textEl.style.fontSize = cur + "px";
+      }
+    }
+  }
+
+  client.subscribe((data) => {
+    const settings = data.settings || { displayMode: "instant", revealed: false, showRanking: false, showViewerFeed: true };
+    const players = sortPlayers(data.players);
+
+    if (settings.showRanking && layout !== "viewer") {
+      stage.style.opacity = "0";
+      renderRanking(players);
+      rankingOverlay.classList.add("show");
+      return;
+    } else {
+      stage.style.opacity = "1";
+      rankingOverlay.classList.remove("show");
+    }
+
+    // Viewer QR & anonymous 5-slot feed
+    const showFeed = settings.showViewerFeed !== false;
+    const showQr = settings.showViewerQr !== false;
+    qrCard.classList.toggle("hidden", !showQr);
+    viewerFeedBox.classList.toggle("hidden", !showFeed);
+    viewerCol.classList.toggle("hidden", !showFeed && !showQr);
+    if (showFeed) {
+      const items = sortViewerFeed(data.viewerFeed, 5);
+      if (!items.length) {
+        seenViewerIds.clear();
+        viewerFeedList.innerHTML = `<div class="vf-empty">回答を募集中...</div>`;
+      } else {
+        viewerFeedList.innerHTML = "";
+        const nextSeen = new Set();
+        for (const it of items) {
+          const el = document.createElement("div");
+          const isNew = !seenViewerIds.has(it.id);
+          el.className = "vf-item" + (isNew ? " is-new" : "");
+          el.textContent = it.text || "";
+          viewerFeedList.appendChild(el);
+          nextSeen.add(it.id);
+        }
+        seenViewerIds = nextSeen;
+      }
+    }
+
+    if (layout === "viewer") return;
+
+    const n = Math.max(1, players.length);
+    cardsEl.classList.toggle("compact", players.length >= 6);
+    cardsEl.style.setProperty("--grid-cols", n <= 2 ? n : (n <= 4 ? 2 : 3));
+
+    const showAnswers = settings.displayMode !== "reveal" || Boolean(settings.revealed);
+
+    cardsEl.innerHTML = "";
+    for (const p of players) {
+      const hasAns = Boolean(p.answer && p.answer.trim());
+      const isHiddenFlip = hasAns && !showAnswers;
+      const card = document.createElement("div");
+      card.className = "card"
+        + (hasAns ? " has-answer" : "")
+        + (isHiddenFlip ? " is-hidden-flip" : "")
+        + (p.judge ? ` ${p.judge}` : "");
+
+      let bodyHtml = "";
+      if (!hasAns) {
+        bodyHtml = `<div class="answer-waiting">考え中...</div>`;
+      } else if (showAnswers) {
+        bodyHtml = `<div class="answer-text"></div>`;
+      } else {
+        bodyHtml = `<div class="answer-hidden">📝 回答済！</div>`;
+      }
+
+      let stampHtml = "";
+      if (p.judge === "double") stampHtml = `<div class="judge-stamp double-mark">◎</div>`;
+      else if (p.judge === "correct") stampHtml = `<div class="judge-stamp">⭕</div>`;
+      else if (p.judge === "wrong") stampHtml = `<div class="judge-stamp">❌</div>`;
+
+      card.innerHTML = `
+        ${stampHtml}
+        <div class="card-head">
+          <div class="name"></div>
+          <div class="score">${p.score || 0}<span>pt</span></div>
+        </div>
+        <div class="answer-body">${bodyHtml}</div>
+      `;
+      card.querySelector(".name").textContent = p.name || "参加者";
+      const ansEl = card.querySelector(".answer-text");
+      if (ansEl) ansEl.textContent = p.answer;
+
+      cardsEl.appendChild(card);
+
+      if (ansEl) {
+        const bodyEl = card.querySelector(".answer-body");
+        fitFlipText(bodyEl, ansEl, p.answer, layout === "grid", players.length >= 6);
+      }
+    }
+  });
+</script>
+</body>
+</html>

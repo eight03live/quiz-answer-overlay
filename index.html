@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>クイズ視聴者参加ページ</title>
+<script>
+  // ルートにアクセスされた場合はそのまま視聴者専用画面へ案内（運営リンクは表示しない）
+  const qs = window.location.search || "";
+  window.location.replace("viewer.html" + qs);
+</script>
+</head>
+<body style="background:#0f172a; color:#f8fafc; font-family:sans-serif; display:flex; align-items:center; justify-content:center; height:100vh; margin:0;">
+  <p>視聴者画面へ移動しています... <a href="viewer.html" style="color:#a855f7;">移動しない場合はこちら</a></p>
+</body>
+</html>

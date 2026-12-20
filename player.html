@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>クイズ解答画面（参加者）</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif; background: #0f172a; color: #f8fafc; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .wrap { width: 100%; max-width: 520px; background: #1e293b; border: 1px solid #334155; border-radius: 18px; padding: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.45); }
+  .top-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 16px; font-size: 12px; color: #94a3b8; flex-wrap: wrap; }
+  .pill { padding: 4px 10px; border-radius: 999px; background: #0f172a; border: 1px solid #334155; font-weight: 700; }
+  .pill-open { border-color: #22c55e; color: #86efac; }
+  .pill-closed { border-color: #ef4444; color: #fca5a5; }
+  h1 { margin: 0 0 12px; font-size: 22px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 13px; color: #cbd5e1; margin-bottom: 6px; font-weight: 700; }
+  input[type="text"], input[type="password"], textarea { width: 100%; padding: 12px 14px; border-radius: 10px; border: 2px solid #334155; background: #0f172a; color: #fff; font-size: 17px; font-family: inherit; }
+  input:focus, textarea:focus { outline: none; border-color: #38bdf8; }
+  textarea { resize: vertical; min-height: 92px; }
+  .btn { width: 100%; padding: 13px; border-radius: 12px; border: none; font-size: 16px; font-weight: 800; cursor: pointer; transition: 0.15s; }
+  .btn-primary { background: linear-gradient(135deg, #2563eb, #3b82f6); color: #fff; }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-ghost { background: transparent; border: 1px solid #475569; color: #cbd5e1; font-size: 13px; padding: 8px; margin-top: 10px; }
+
+  .score-box { display: flex; align-items: center; justify-content: space-between; background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; }
+  .player-name { font-size: 18px; font-weight: 800; }
+  .score-val { font-size: 26px; font-weight: 900; color: #fbbf24; }
+
+  .current-answer { background: #0f172a; border: 2px solid #334155; border-radius: 12px; padding: 12px 14px; margin-top: 14px; }
+  .current-answer.double { border-color: #facc15; background: #2b2208; }
+  .current-answer.correct { border-color: #22c55e; background: #052e16; }
+  .current-answer.wrong { border-color: #ef4444; background: #3b0a0a; }
+  .ca-label { font-size: 12px; color: #94a3b8; margin-bottom: 4px; display: flex; justify-content: space-between; }
+  .ca-text { font-size: 20px; font-weight: 800; word-break: break-word; }
+  .judge-tag { font-weight: 900; font-size: 14px; }
+  .judge-double { color: #fde047; }
+  .judge-correct { color: #4ade80; }
+  .judge-wrong { color: #f87171; }
+  .mode-hint { font-size: 12px; color: #94a3b8; margin-top: 8px; text-align: center; }
+  .error-box { background: #450a0a; border: 1px solid #ef4444; color: #fecaca; padding: 10px 12px; border-radius: 10px; font-size: 13px; margin-bottom: 14px; display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top-meta">
+    <span class="pill" id="roomPill">ROOM: main</span>
+    <span class="pill" id="acceptPill">読み込み中...</span>
+  </div>
+
+  <!-- Join Screen -->
+  <div id="joinView">
+    <h1>🙋 参加者として入室</h1>
+    <div class="error-box" id="joinError"></div>
+
+    <div class="field" id="keyFieldWrap">
+      <label for="keyInput">🔑 参加パスコード（招待URLから開いた場合は自動入力されます）</label>
+      <input type="password" id="keyInput" maxlength="32" placeholder="パスコードを入力">
+    </div>
+
+    <div class="field">
+      <label for="nameInput">表示名（配信画面に出る名前）</label>
+      <input type="text" id="nameInput" maxlength="16" placeholder="例：たろう">
+      <div style="font-size:11.5px; color:#94a3b8; margin-top:5px;">※誤って画面を閉じた場合も、同じ名前で入室すると得点の続きから復帰できます</div>
+    </div>
+
+    <button class="btn btn-primary" id="btnJoin">配信に参加する ▶</button>
+  </div>
+
+  <!-- Official Player Screen -->
+  <div id="playView" style="display:none;">
+    <div class="score-box">
+      <div>
+        <div style="font-size:11px; color:#94a3b8;">配信参加者</div>
+        <div class="player-name" id="myName">-</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:11px; color:#94a3b8;">現在の得点</div>
+        <div class="score-val"><span id="myScore">0</span><span style="font-size:14px; margin-left:2px;">pt</span></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="answerInput">解答を入力（自由記述）</label>
+      <textarea id="answerInput" maxlength="80" placeholder="ここにゲーム名や答えを入力..."></textarea>
+    </div>
+    <button class="btn btn-primary" id="btnSubmit">解答を送信！</button>
+    <div class="mode-hint" id="modeHint"></div>
+
+    <div class="current-answer" id="currentAnswerBox">
+      <div class="ca-label">
+        <span>送信中の解答</span>
+        <span class="judge-tag" id="myJudge"></span>
+      </div>
+      <div class="ca-text" id="myAnswerText">（未回答）</div>
+    </div>
+
+    <button class="btn btn-ghost" id="btnChangeName">名前を変更する</button>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script type="module">
+  import { createSyncClient, getRoomId } from "./sync.js";
+
+  const roomId = getRoomId();
+  const params = new URLSearchParams(window.location.search);
+  const urlKey = (params.get("key") || "").trim();
+  const client = createSyncClient(roomId);
+  document.getElementById("roomPill").textContent = `ROOM: ${roomId}${client.mode === "demo" ? " (お試し)" : ""}`;
+
+  const ID_KEY = `quiz_player_id_${roomId}`;
+  const NAME_KEY = `quiz_player_name_${roomId}`;
+
+  let playerId = sessionStorage.getItem(ID_KEY) || "";
+  let playerName = sessionStorage.getItem(NAME_KEY) || "";
+  let isPlaying = false;
+  let hasJoinedOnServer = false;
+  let settingsLoaded = false;
+  let latestSettings = { accepting: true, displayMode: "instant", playerKey: "play2027", allowJoin: true };
+  let latestPlayers = {};
+
+  const joinView = document.getElementById("joinView");
+  const playView = document.getElementById("playView");
+  const keyInput = document.getElementById("keyInput");
+  const keyFieldWrap = document.getElementById("keyFieldWrap");
+  const nameInput = document.getElementById("nameInput");
+  const answerInput = document.getElementById("answerInput");
+  const btnSubmit = document.getElementById("btnSubmit");
+  const btnJoin = document.getElementById("btnJoin");
+  const joinError = document.getElementById("joinError");
+
+  if (urlKey) {
+    keyInput.value = urlKey;
+    keyFieldWrap.style.display = "none";
+  }
+
+  function showError(msg) {
+    joinError.textContent = msg;
+    joinError.style.display = "block";
+  }
+  function clearError() {
+    joinError.style.display = "none";
+  }
+
+  function renderMyPlayerState(me) {
+    if (!me) return;
+    document.getElementById("myName").textContent = me.name || playerName;
+    document.getElementById("myScore").textContent = me.score || 0;
+    document.getElementById("myAnswerText").textContent = me.answer || "（未回答）";
+    if (!me.answer && document.activeElement !== answerInput) {
+      answerInput.value = "";
+    }
+    const box = document.getElementById("currentAnswerBox");
+    const jEl = document.getElementById("myJudge");
+    box.className = "current-answer" + (me.judge ? " " + me.judge : "");
+    if (me.judge === "double") {
+      jEl.className = "judge-tag judge-double";
+      jEl.textContent = `◎ 大正解！${me.lastDelta ? ` (+${me.lastDelta}pt)` : ""}`;
+    } else if (me.judge === "correct") {
+      jEl.className = "judge-tag judge-correct";
+      jEl.textContent = `⭕ 正解！${me.lastDelta ? ` (+${me.lastDelta}pt)` : ""}`;
+    } else if (me.judge === "wrong") {
+      jEl.className = "judge-tag judge-wrong";
+      jEl.textContent = "❌ 不正解";
+    } else {
+      jEl.className = "judge-tag";
+      jEl.textContent = "";
+    }
+  }
+
+  function showPlayView() {
+    isPlaying = true;
+    joinView.style.display = "none";
+    playView.style.display = "block";
+    document.getElementById("myName").textContent = playerName;
+    if (playerId && latestPlayers[playerId]) {
+      renderMyPlayerState(latestPlayers[playerId]);
+    }
+  }
+
+  async function joinAction() {
+    clearError();
+    const expectedKey = String(latestSettings.playerKey || "").trim();
+    const enteredKey = keyInput.value.trim();
+
+    if (expectedKey && enteredKey !== expectedKey) {
+      keyFieldWrap.style.display = "block";
+      showError("🔑 参加パスコードが正しくありません。運営から共有された招待URLをご確認ください。");
+      return;
+    }
+
+    const trimmed = nameInput.value.trim();
+    if (!trimmed) {
+      showError("表示名を入力してください。");
+      return;
+    }
+
+    const existingEntry = Object.entries(latestPlayers || {}).find(
+      ([, p]) => p && (p.name || "").trim() === trimmed
+    );
+
+    if (!existingEntry && latestSettings.allowJoin === false) {
+      showError("🔒 現在、新規参加者の入室はロックされています。（途中復帰の場合は以前と同じ名前を入力してください）");
+      return;
+    }
+
+    if (existingEntry) {
+      playerId = existingEntry[0];
+    } else if (!playerId) {
+      playerId = "p_" + Math.random().toString(36).slice(2, 10);
+    }
+    sessionStorage.setItem(ID_KEY, playerId);
+    playerName = trimmed;
+    sessionStorage.setItem(NAME_KEY, playerName);
+    await client.upsertPlayer(playerId, { name: playerName });
+    hasJoinedOnServer = true;
+    showPlayView();
+    answerInput.focus();
+  }
+
+  btnJoin.addEventListener("click", joinAction);
+  nameInput.addEventListener("keydown", (e) => { if (e.key === "Enter") joinAction(); });
+  keyInput.addEventListener("keydown", (e) => { if (e.key === "Enter") joinAction(); });
+
+  document.getElementById("btnChangeName").addEventListener("click", async () => {
+    const next = prompt("新しい表示名を入力してください:", playerName);
+    if (next && next.trim()) {
+      playerName = next.trim();
+      sessionStorage.setItem(NAME_KEY, playerName);
+      await client.upsertPlayer(playerId, { name: playerName });
+      document.getElementById("myName").textContent = playerName;
+    }
+  });
+
+  async function submitAnswer() {
+    if (!playerId || !latestSettings.accepting || !isPlaying) return;
+    const ans = answerInput.value.trim();
+    if (!ans) return;
+    await client.upsertPlayer(playerId, {
+      name: playerName,
+      answer: ans,
+      answeredAt: Date.now(),
+      judge: "",
+    });
+    btnSubmit.textContent = "✅ 送信しました！（書き直しOK）";
+    setTimeout(() => {
+      if (latestSettings.accepting) btnSubmit.textContent = "解答を送信！";
+    }, 1200);
+  }
+
+  btnSubmit.addEventListener("click", submitAnswer);
+  answerInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      submitAnswer();
+    }
+  });
+
+  // Auto-rejoin only if already in sessionStorage
+  if (playerId && playerName) {
+    client.upsertPlayer(playerId, { name: playerName }).then(() => {
+      hasJoinedOnServer = true;
+      showPlayView();
+    });
+  }
+
+  client.subscribe((data) => {
+    latestSettings = data.settings || latestSettings;
+    latestPlayers = data.players || {};
+    settingsLoaded = true;
+
+    const acceptPill = document.getElementById("acceptPill");
+    if (latestSettings.accepting) {
+      acceptPill.textContent = "🟢 回答受付中";
+      acceptPill.className = "pill pill-open";
+      answerInput.disabled = false;
+      btnSubmit.disabled = false;
+      if (!btnSubmit.textContent.startsWith("✅")) btnSubmit.textContent = "解答を送信！";
+    } else {
+      acceptPill.textContent = "🔒 受付締切";
+      acceptPill.className = "pill pill-closed";
+      answerInput.disabled = true;
+      btnSubmit.disabled = true;
+      btnSubmit.textContent = "🔒 回答受付は締め切られました";
+    }
+
+    document.getElementById("modeHint").textContent =
+      latestSettings.displayMode === "instant"
+        ? "⚡ 送信するとすぐに配信画面に表示されます"
+        : "🃏 送信後は伏せられ、司会の合図で一斉オープンされます";
+
+    const me = playerId && data.players ? data.players[playerId] : null;
+    if (isPlaying) {
+      if (me) {
+        hasJoinedOnServer = true;
+        renderMyPlayerState(me);
+      } else if (hasJoinedOnServer) {
+        hasJoinedOnServer = false;
+        isPlaying = false;
+        playerId = "";
+        playerName = "";
+        sessionStorage.removeItem(ID_KEY);
+        sessionStorage.removeItem(NAME_KEY);
+        answerInput.value = "";
+        playView.style.display = "none";
+        joinView.style.display = "block";
+        alert("運営により退出処理が行われました。再度参加する場合は名前を入力してください。");
+      }
+    }
+  });
+</script>
+</body>
+</html>

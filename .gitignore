@@ -1,0 +1,8 @@
+# 本番のFirebase設定・運営パスワードを含むため絶対に公開しない
+config.js
+
+# Firebase CLI キャッシュ
+.firebase/
+firebase-debug.log*
+.DS_Store
+Thumbs.db

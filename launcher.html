@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>クイズ解答システム - 運営ランチャー</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif; background: #0f172a; color: #f1f5f9; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .card { width: 100%; max-width: 700px; background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 28px; box-shadow: 0 20px 50px rgba(0,0,0,0.45); }
+  h1 { margin: 0 0 8px; font-size: 24px; }
+  .sub { color: #94a3b8; font-size: 14px; margin-bottom: 18px; }
+  .mode-banner { padding: 10px 14px; border-radius: 10px; font-size: 13px; margin-bottom: 18px; line-height: 1.5; }
+  .mode-fb { background: #14532d; border: 1px solid #22c55e; color: #dcfce7; }
+  .mode-demo { background: #451a03; border: 1px solid #f59e0b; color: #fef3c7; }
+  .room-row { display: flex; gap: 8px; margin-bottom: 20px; align-items: center; flex-wrap: wrap; }
+  .room-row label { font-weight: 700; font-size: 14px; white-space: nowrap; }
+  .room-row input { flex: 1; min-width: 180px; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 15px; }
+  .links { display: grid; gap: 12px; }
+  .link-box { background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .link-info h3 { margin: 0 0 4px; font-size: 16px; }
+  .link-info p { margin: 0; font-size: 12.5px; color: #94a3b8; }
+  .btns { display: flex; gap: 8px; }
+  .btn { padding: 8px 14px; border-radius: 8px; border: 1px solid #475569; background: #1e293b; color: #fff; font-weight: 700; font-size: 13px; cursor: pointer; text-decoration: none; display: inline-block; }
+  .btn:hover { background: #334155; }
+  .btn-primary { background: #2563eb; border-color: #3b82f6; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-gold { background: #d97706; border-color: #f59e0b; color: #fff; }
+  .btn-gold:hover { background: #b45309; }
+  .toast { position: fixed; bottom: 20px; right: 20px; background: #16a34a; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 13px; display: none; z-index: 300; }
+
+  .auth-gate { position: fixed; inset: 0; background: #0b1120; display: flex; align-items: center; justify-content: center; z-index: 200; padding: 20px; }
+  .auth-box { width: 100%; max-width: 400px; background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 26px; box-shadow: 0 20px 50px rgba(0,0,0,0.6); }
+  .auth-box h2 { margin: 0 0 8px; font-size: 20px; }
+  .auth-box p { margin: 0 0 16px; font-size: 13px; color: #94a3b8; }
+  .auth-box input { width: 100%; padding: 11px 12px; border-radius: 8px; border: 2px solid #334155; background: #0f172a; color: #fff; font-size: 16px; margin-bottom: 12px; }
+  .auth-err { color: #fca5a5; font-size: 12.5px; margin-bottom: 10px; display: none; }
+</style>
+</head>
+<body>
+
+<div class="auth-gate" id="authGate">
+  <div class="auth-box">
+    <h2>🔐 運営ランチャー ロック</h2>
+    <p>運営パスワードを入力してください（URLに <code>?admin=パスワード</code> を付けてブックマークすると自動解除できます）。</p>
+    <div class="auth-err" id="authErr">パスワードが違います。</div>
+    <input type="password" id="authPassInput" placeholder="運営パスワード">
+    <button class="btn btn-primary" id="btnAuthUnlock" style="width:100%; padding:11px;">ロックを解除</button>
+  </div>
+</div>
+
+<div class="card" id="mainCard" style="display:none;">
+  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+    <h1 style="margin:0;">📝 クイズ解答・採点システム</h1>
+    <button class="btn" id="btnCopyBookmark" style="font-size:12px;">🔖 自分用ブックマークURLコピー</button>
+  </div>
+  <div class="sub">参加者画面・採点者画面・OBS透過オーバーレイをリアルタイム同期します（1〜6人向け）</div>
+
+  <div id="modeBanner" class="mode-banner"></div>
+
+  <div class="room-row">
+    <label for="roomInput">ルームID：</label>
+    <input type="text" id="roomInput" value="sheep2027" placeholder="英数字（例: sheep2027）">
+  </div>
+
+  <div class="links">
+    <div class="link-box">
+      <div class="link-info">
+        <h3>🎛️ 採点者（司会・運営）画面</h3>
+        <p>表示モード設定・受付ON/OFF・採点・得点加算・ランキング表示</p>
+      </div>
+      <div class="btns">
+        <a id="openAdmin" class="btn btn-primary" target="_blank">開く</a>
+        <button class="btn" data-copy="admin">URLコピー</button>
+      </div>
+    </div>
+
+    <div class="link-box">
+      <div class="link-info">
+        <h3>🙋 参加者用画面</h3>
+        <p>配信に参加するメンバーに共有（パスコード付き招待URLを自動付与）</p>
+      </div>
+      <div class="btns">
+        <a id="openPlayer" class="btn btn-primary" target="_blank">開く</a>
+        <button class="btn" data-copy="player">URLコピー</button>
+      </div>
+    </div>
+
+    <div class="link-box">
+      <div class="link-info">
+        <h3>👀 視聴者（自己採点）専用画面</h3>
+        <p>概要欄やチャットに貼る用（匿名でOBS右下に表示＋手元で自己採点）</p>
+      </div>
+      <div class="btns">
+        <a id="openViewer" class="btn btn-primary" target="_blank" style="background:#7e22ce; border-color:#a855f7;">開く</a>
+        <button class="btn" data-copy="viewer">URLコピー</button>
+      </div>
+    </div>
+
+    <div class="link-box">
+      <div class="link-info">
+        <h3>📺 OBSオーバーレイ（下部横並び＋右下視聴者枠）</h3>
+        <p>OBSのブラウザソース（1920×1080・背景透過）に貼る用</p>
+      </div>
+      <div class="btns">
+        <a id="openObsBottom" class="btn btn-gold" target="_blank">開く</a>
+        <button class="btn" data-copy="obsBottom">URLコピー</button>
+      </div>
+    </div>
+
+    <div class="link-box">
+      <div class="link-info">
+        <h3>📺 OBSオーバーレイ（2×3グリッド）</h3>
+        <p>画面中央〜全体に大きく並べるレイアウト</p>
+      </div>
+      <div class="btns">
+        <a id="openObsGrid" class="btn btn-gold" target="_blank">開く</a>
+        <button class="btn" data-copy="obsGrid">URLコピー</button>
+      </div>
+    </div>
+
+    <div class="link-box">
+      <div class="link-info">
+        <h3>📺 OBSオーバーレイ（視聴者枠のみ単体）</h3>
+        <p>右下の匿名5枠だけを別ソースとして自由配置したい場合用</p>
+      </div>
+      <div class="btns">
+        <a id="openObsViewer" class="btn btn-gold" target="_blank">開く</a>
+        <button class="btn" data-copy="obsViewer">URLコピー</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="config.js"></script>
+<script type="module">
+  import { isFirebaseConfigured, createSyncClient } from "./sync.js";
+
+  const params = new URLSearchParams(window.location.search);
+  const expectedAdminPw = String(window.ADMIN_PASSWORD || "").trim();
+  const urlAdminPw = (params.get("admin") || "").trim();
+  const AUTH_KEY = "quiz_launcher_authed";
+
+  function unlock() {
+    sessionStorage.setItem(AUTH_KEY, "1");
+    document.getElementById("authGate").style.display = "none";
+    document.getElementById("mainCard").style.display = "block";
+  }
+
+  if (!expectedAdminPw || sessionStorage.getItem(AUTH_KEY) === "1" || (urlAdminPw && urlAdminPw === expectedAdminPw)) {
+    unlock();
+  } else {
+    const authInput = document.getElementById("authPassInput");
+    const authErr = document.getElementById("authErr");
+    const tryUnlock = () => {
+      if (authInput.value.trim() === expectedAdminPw) unlock();
+      else authErr.style.display = "block";
+    };
+    document.getElementById("btnAuthUnlock").addEventListener("click", tryUnlock);
+    authInput.addEventListener("keydown", (e) => { if (e.key === "Enter") tryUnlock(); });
+    authInput.focus();
+  }
+
+  const banner = document.getElementById("modeBanner");
+  if (isFirebaseConfigured()) {
+    banner.className = "mode-banner mode-fb";
+    banner.innerHTML = "✅ <strong>Firebase 本番モード</strong> で動作中です。別PC・スマホの参加者ともリアルタイム同期されます。";
+  } else {
+    banner.className = "mode-banner mode-demo";
+    banner.innerHTML = "🧪 <strong>ローカルお試しモード</strong>（<code>config.js</code> 未設定）。同じブラウザの別タブ間で動作テストできます！<br>複数人・スマホと繋ぐには <code>SETUP_GUIDE.md</code> に沿って Firebase を設定してください。";
+  }
+
+  const roomInput = document.getElementById("roomInput");
+  if (params.get("room")) roomInput.value = params.get("room");
+
+  let currentPlayerKey = "play2027";
+  let unsubRoom = null;
+
+  function getRoom() {
+    return (roomInput.value || "sheep2027").trim().replace(/[^a-zA-Z0-9_-]/g, "") || "sheep2027";
+  }
+
+  function buildUrl(file, extra = "") {
+    const room = encodeURIComponent(getRoom());
+    const base = new URL(file, window.location.href).href;
+    return `${base}?room=${room}${extra}`;
+  }
+
+  function getAdminExtra() {
+    return expectedAdminPw ? `&admin=${encodeURIComponent(expectedAdminPw)}` : "";
+  }
+
+  function getPlayerKeyExtra() {
+    return currentPlayerKey ? `&key=${encodeURIComponent(currentPlayerKey)}` : "";
+  }
+
+  function updateLinks() {
+    document.getElementById("openAdmin").href = buildUrl("admin.html", getAdminExtra());
+    document.getElementById("openPlayer").href = buildUrl("player.html", getPlayerKeyExtra());
+    document.getElementById("openViewer").href = buildUrl("viewer.html");
+    document.getElementById("openObsBottom").href = buildUrl("obs.html", "&layout=bottom");
+    document.getElementById("openObsGrid").href = buildUrl("obs.html", "&layout=grid");
+    document.getElementById("openObsViewer").href = buildUrl("obs.html", "&layout=viewer");
+  }
+
+  function subscribeCurrentRoom() {
+    if (typeof unsubRoom === "function") unsubRoom();
+    try {
+      const client = createSyncClient(getRoom());
+      unsubRoom = client.subscribe((data) => {
+        if (data && data.settings && typeof data.settings.playerKey === "string") {
+          currentPlayerKey = data.settings.playerKey.trim();
+          updateLinks();
+        }
+      });
+    } catch (e) {}
+  }
+
+  roomInput.addEventListener("input", () => {
+    updateLinks();
+    subscribeCurrentRoom();
+  });
+  updateLinks();
+  subscribeCurrentRoom();
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.style.display = "block";
+    clearTimeout(window._tt);
+    window._tt = setTimeout(() => { t.style.display = "none"; }, 2200);
+  }
+
+  document.getElementById("btnCopyBookmark").addEventListener("click", async () => {
+    const url = buildUrl("launcher.html", getAdminExtra());
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast("自分用ブックマークURL（パスワード付き）をコピーしました！");
+    } catch {
+      prompt("ブックマーク用URL:", url);
+    }
+  });
+
+  document.querySelectorAll("button[data-copy]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const type = btn.dataset.copy;
+      const map = {
+        admin: buildUrl("admin.html", getAdminExtra()),
+        player: buildUrl("player.html", getPlayerKeyExtra()),
+        viewer: buildUrl("viewer.html"),
+        obsBottom: buildUrl("obs.html", "&layout=bottom"),
+        obsGrid: buildUrl("obs.html", "&layout=grid"),
+        obsViewer: buildUrl("obs.html", "&layout=viewer"),
+      };
+      try {
+        await navigator.clipboard.writeText(map[type]);
+        showToast("URLをコピーしました！");
+      } catch {
+        prompt("URLをコピーしてください:", map[type]);
+      }
+    });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>視聴者参加画面（自己採点）</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif; background: #0f172a; color: #f8fafc; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .wrap { width: 100%; max-width: 540px; background: #1e293b; border: 1px solid #334155; border-radius: 18px; padding: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.45); }
+  .top-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 16px; font-size: 12px; color: #94a3b8; flex-wrap: wrap; }
+  .pill { padding: 4px 10px; border-radius: 999px; background: #0f172a; border: 1px solid #334155; font-weight: 700; }
+  .pill-viewer { border-color: #a855f7; color: #d8b4fe; }
+  .pill-closed { border-color: #ef4444; color: #fca5a5; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 13px; color: #cbd5e1; font-weight: 700; }
+  textarea { width: 100%; padding: 12px 14px; border-radius: 10px; border: 2px solid #334155; background: #0f172a; color: #fff; font-size: 17px; font-family: inherit; resize: vertical; min-height: 86px; }
+  textarea:focus { outline: none; border-color: #a855f7; }
+  .btn { width: 100%; padding: 13px; border-radius: 12px; border: none; font-size: 16px; font-weight: 800; cursor: pointer; transition: 0.15s; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-purple { background: linear-gradient(135deg, #7e22ce, #a855f7); color: #fff; }
+  .btn-purple:hover { filter: brightness(1.08); }
+  .btn-gold { background: linear-gradient(135deg, #d97706, #eab308); color: #111; font-weight: 900; }
+  .btn-green { background: #15803d; color: #fff; }
+  .btn-red { background: #b91c1c; color: #fff; }
+  .btn-ghost { background: transparent; border: 1px solid #475569; color: #cbd5e1; font-size: 13px; padding: 8px; margin-top: 10px; }
+
+  .score-box { display: flex; align-items: center; justify-content: space-between; background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; }
+  .score-val { font-size: 26px; font-weight: 900; color: #fbbf24; }
+  .self-judge-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .self-judge-row .btn { padding: 11px 6px; font-size: 14px; }
+  .stats-mini { display: flex; gap: 10px; justify-content: center; font-size: 13px; color: #cbd5e1; margin-bottom: 12px; background: #0f172a; padding: 8px; border-radius: 8px; }
+  .history-box { margin-top: 14px; max-height: 160px; overflow-y: auto; background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 8px 10px; font-size: 12.5px; }
+  .hist-item { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid #1e293b; }
+  .hist-item:last-child { border-bottom: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top-meta">
+    <span class="pill" id="roomPill">ROOM: main</span>
+    <span class="pill pill-viewer" id="acceptPill">👀 視聴者モード（受付中）</span>
+  </div>
+
+  <div class="score-box">
+    <div>
+      <div style="font-size:11px; color:#d8b4fe;">👀 視聴者・自己採点モード</div>
+      <div style="font-size:18px; font-weight:800;">匿名で解答参加</div>
+    </div>
+    <div style="text-align:right;">
+      <div style="font-size:11px; color:#94a3b8;">自己採点スコア</div>
+      <div class="score-val"><span id="vScore">0</span><span style="font-size:14px; margin-left:2px;">pt</span></div>
+    </div>
+  </div>
+
+  <div class="stats-mini" id="vStatsMini">◎ 0回 / ⭕ 0回 / ❌ 0回</div>
+
+  <div class="field">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+      <label for="vAnswerInput" style="margin:0;">解答を入力（名前なしで配信画面の右下に流れます！）</label>
+      <button type="button" id="vBtnClearInput" style="padding:2px 8px; border-radius:5px; border:1px solid #475569; background:#0f172a; color:#94a3b8; font-size:11px; font-weight:700; cursor:pointer;">× クリア</button>
+    </div>
+    <textarea id="vAnswerInput" maxlength="60" placeholder="ここにゲーム名などを入力して送信！"></textarea>
+  </div>
+  <button class="btn btn-purple" id="vBtnSend" style="margin-bottom:14px;">📤 解答を送信（匿名で配信に表示）</button>
+
+  <div style="font-size:12px; color:#94a3b8; text-align:center;">正解発表が出たら自分で採点しよう！</div>
+  <div class="self-judge-row">
+    <button class="btn btn-gold" id="vBtnDouble">◎ (+2)</button>
+    <button class="btn btn-green" id="vBtnSingle">⭕ (+1)</button>
+    <button class="btn btn-red" id="vBtnWrong">❌ (0)</button>
+  </div>
+
+  <div class="history-box" id="vHistoryBox">
+    <div style="color:#64748b; text-align:center;">まだ採点履歴がありません</div>
+  </div>
+
+  <button class="btn btn-purple" id="vBtnCopyResult" style="margin-top:12px; font-size:14px; padding:11px;">📋 戦績をコメント用にコピー</button>
+  <button class="btn btn-ghost" id="vBtnReset">スコア・履歴をリセット</button>
+</div>
+
+<script src="config.js"></script>
+<script type="module">
+  import { createSyncClient, getRoomId } from "./sync.js";
+
+  const roomId = getRoomId();
+  const client = createSyncClient(roomId);
+  document.getElementById("roomPill").textContent = `ROOM: ${roomId}${client.mode === "demo" ? " (お試し)" : ""}`;
+
+  const VIEWER_KEY = `quiz_viewer_state_${roomId}`;
+  let latestSettings = { accepting: true, doublePoints: 2, singlePoints: 1 };
+  let lastViewerSentAt = 0;
+
+  let viewerState = { score: 0, doubleCount: 0, singleCount: 0, wrongCount: 0, history: [] };
+  try {
+    const savedV = localStorage.getItem(VIEWER_KEY);
+    if (savedV) viewerState = { ...viewerState, ...JSON.parse(savedV) };
+  } catch (e) {}
+
+  function saveViewerState() {
+    try { localStorage.setItem(VIEWER_KEY, JSON.stringify(viewerState)); } catch (e) {}
+  }
+
+  const vBtnSend = document.getElementById("vBtnSend");
+  const vAnswerInput = document.getElementById("vAnswerInput");
+
+  function renderViewerUI() {
+    document.getElementById("vScore").textContent = viewerState.score || 0;
+    document.getElementById("vStatsMini").textContent =
+      `◎ ${viewerState.doubleCount}回 / ⭕ ${viewerState.singleCount}回 / ❌ ${viewerState.wrongCount}回`;
+
+    const dPts = latestSettings.doublePoints ?? 2;
+    const sPts = latestSettings.singlePoints ?? 1;
+    document.getElementById("vBtnDouble").textContent = `◎ (+${dPts})`;
+    document.getElementById("vBtnSingle").textContent = `⭕ (+${sPts})`;
+
+    const hBox = document.getElementById("vHistoryBox");
+    if (!viewerState.history.length) {
+      hBox.innerHTML = `<div style="color:#64748b; text-align:center;">まだ採点履歴がありません</div>`;
+    } else {
+      hBox.innerHTML = viewerState.history.slice().reverse().map((h) => `
+        <div class="hist-item">
+          <span><strong>#${h.no}</strong> ${h.ans ? h.ans.replace(/</g, "&lt;") : "（メモなし）"}</span>
+          <span style="font-weight:800; color:${h.type === "double" ? "#fde047" : (h.type === "single" ? "#4ade80" : "#f87171")};">
+            ${h.type === "double" ? `◎ +${h.pts}` : (h.type === "single" ? `⭕ +${h.pts}` : "❌ 0")}
+          </span>
+        </div>
+      `).join("");
+    }
+  }
+
+  async function sendViewerAnswer() {
+    if (!latestSettings.accepting) return;
+    const ans = vAnswerInput.value.trim();
+    if (!ans) return;
+
+    const now = Date.now();
+    // Silent 3-second cooldown
+    if (now - lastViewerSentAt >= 3000) {
+      lastViewerSentAt = now;
+      await client.pushViewerAnswer(ans);
+    }
+
+    vBtnSend.textContent = "✅ 送信しました！";
+    clearTimeout(window._vSendTimer);
+    window._vSendTimer = setTimeout(() => {
+      if (latestSettings.accepting) vBtnSend.textContent = "📤 解答を送信（匿名で配信に表示）";
+    }, 1200);
+  }
+
+  vBtnSend.addEventListener("click", sendViewerAnswer);
+  document.getElementById("vBtnClearInput").addEventListener("click", () => {
+    vAnswerInput.value = "";
+    vAnswerInput.focus();
+  });
+  vAnswerInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendViewerAnswer();
+    }
+  });
+
+  function recordViewerJudge(type) {
+    const dPts = latestSettings.doublePoints ?? 2;
+    const sPts = latestSettings.singlePoints ?? 1;
+    const pts = type === "double" ? dPts : (type === "single" ? sPts : 0);
+    const ans = vAnswerInput.value.trim();
+
+    viewerState.score += pts;
+    if (type === "double") viewerState.doubleCount++;
+    else if (type === "single") viewerState.singleCount++;
+    else viewerState.wrongCount++;
+
+    viewerState.history.push({ no: viewerState.history.length + 1, ans, type, pts });
+    saveViewerState();
+    vAnswerInput.value = "";
+    renderViewerUI();
+  }
+
+  document.getElementById("vBtnDouble").addEventListener("click", () => recordViewerJudge("double"));
+  document.getElementById("vBtnSingle").addEventListener("click", () => recordViewerJudge("single"));
+  document.getElementById("vBtnWrong").addEventListener("click", () => recordViewerJudge("wrong"));
+  document.getElementById("vBtnReset").addEventListener("click", () => {
+    if (!confirm("自己採点スコアと履歴をリセットしますか？")) return;
+    viewerState = { score: 0, doubleCount: 0, singleCount: 0, wrongCount: 0, history: [] };
+    saveViewerState();
+    renderViewerUI();
+  });
+  document.getElementById("vBtnCopyResult").addEventListener("click", async () => {
+    const total = viewerState.doubleCount + viewerState.singleCount + viewerState.wrongCount;
+    const text = `${viewerState.score}pt！（全${total}問：◎${viewerState.doubleCount} / ⭕${viewerState.singleCount} / ❌${viewerState.wrongCount}）`;
+    try {
+      await navigator.clipboard.writeText(text);
+      const b = document.getElementById("vBtnCopyResult");
+      b.textContent = "✅ コピーしました！コメント欄に貼れます";
+      setTimeout(() => { b.textContent = "📋 戦績をコメント用にコピー"; }, 2000);
+    } catch {
+      prompt("以下をコピーしてください:", text);
+    }
+  });
+
+  client.subscribe((data) => {
+    latestSettings = data.settings || latestSettings;
+    const acceptPill = document.getElementById("acceptPill");
+    if (latestSettings.accepting) {
+      acceptPill.textContent = "👀 視聴者モード（受付中）";
+      acceptPill.className = "pill pill-viewer";
+      vBtnSend.disabled = false;
+      if (!vBtnSend.textContent.startsWith("✅")) vBtnSend.textContent = "📤 解答を送信（匿名で配信に表示）";
+    } else {
+      acceptPill.textContent = "👀 視聴者モード（締切）";
+      acceptPill.className = "pill pill-closed";
+      vBtnSend.disabled = true;
+      vBtnSend.textContent = "🔒 回答受付は締め切られました";
+    }
+    renderViewerUI();
+  });
+
+  renderViewerUI();
+</script>
+</body>
+</html>
