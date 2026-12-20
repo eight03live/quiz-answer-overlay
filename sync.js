@@ -164,6 +164,22 @@ function createLocalAdapter(roomId) {
       }
       writeData(d);
     },
+    async resetRoom() {
+      const d = readData();
+      const nextRound = ((d.settings && d.settings.roundId) || 1) + 1;
+      d.settings = {
+        ...DEFAULT_SETTINGS,
+        ...(d.settings || {}),
+        accepting: true,
+        revealed: false,
+        showRanking: false,
+        allowJoin: true,
+        roundId: nextRound,
+      };
+      d.players = {};
+      d.viewerFeed = {};
+      writeData(d);
+    },
   };
 }
 
@@ -282,6 +298,20 @@ function createFirebaseAdapter(roomId) {
       if (Object.keys(updates).length) {
         await update(roomRef, updates);
       }
+    },
+    async resetRoom() {
+      const snap = await get(roomRef);
+      const val = snap.val() || {};
+      const nextRound = ((val.settings && val.settings.roundId) || 1) + 1;
+      await update(roomRef, {
+        "players": null,
+        "viewerFeed": null,
+        "settings/accepting": true,
+        "settings/revealed": false,
+        "settings/showRanking": false,
+        "settings/allowJoin": true,
+        "settings/roundId": nextRound,
+      });
     },
   };
 }

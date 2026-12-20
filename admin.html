@@ -120,7 +120,10 @@
       <button class="btn btn-sm" id="btnToggleViewerQr">📱 QR表示ON</button>
       <button class="btn btn-sm" id="btnClearViewerFeed">🧹 視聴者枠のみ消去</button>
       <button class="btn btn-purple" id="btnToggleRanking">🏆 最終ランキングを表示</button>
-      <button class="btn btn-sm" id="btnResetScores" style="margin-left:auto; color:#fca5a5;">得点全リセット</button>
+      <div style="display:flex; gap:6px; margin-left:auto;">
+        <button class="btn btn-sm" id="btnResetScores" style="color:#fcd34d;">得点のみ0に戻す</button>
+        <button class="btn btn-sm" id="btnResetRoom" style="color:#fca5a5; border-color:#7f1d1d;">🔄 ルーム全リセット</button>
+      </div>
     </div>
   </div>
 
@@ -265,9 +268,15 @@
   });
 
   document.getElementById("btnResetScores").addEventListener("click", async () => {
-    if (!confirm("全員の得点を 0 にリセットしますか？")) return;
+    if (!confirm("全員の得点を 0 にリセットしますか？（参加メンバーはそのまま残ります）")) return;
     await client.resetAllScores();
-    showToast("全員の得点をリセットしました");
+    showToast("全員の得点を 0 にリセットしました");
+  });
+
+  document.getElementById("btnResetRoom").addEventListener("click", async () => {
+    if (!confirm("ルーム内の全参加者・得点・回答・視聴者枠をすべて削除して、新しいクイズ用に初期化しますか？\n（※パスコードや◎/⭕の点数設定は維持されます）")) return;
+    await client.resetRoom();
+    showToast("ルームを全リセットしました！");
   });
 
   function renderPlayers(players) {
